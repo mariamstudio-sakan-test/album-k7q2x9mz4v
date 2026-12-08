@@ -237,7 +237,7 @@ footer .row{justify-content:center;margin-bottom:12px}
 </div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="pk-01.js"></script><script src="pk-02.js"></script><script src="pk-03.js"></script><script src="pk-04.js"></script><script src="pk-05.js"></script><script src="pk-06.js"></script><script src="pk-07.js"></script><script src="pk-08.js"></script><script src="pk-09.js"></script><script src="pk-10.js"></script><script src="pk-11.js"></script><script src="pk-12.js"></script><script src="pk-13.js"></script><script src="pk-14.js"></script><script src="pk-15.js"></script><script src="pk-16.js"></script><script src="pk-17.js"></script><script src="pk-18.js"></script><script src="pk-19.js"></script><script src="pk-20.js"></script>
+
 <script>
 (function(){
 'use strict';
@@ -418,28 +418,45 @@ function seedDemo(){return Promise.all([mk('#E8C9A0','#B98760','صورة تجر�
   {t:'هدية المفاجأة (مثال تجريبي)',d:'2026-06-18',p:'',c:'gifts',s:'فتحت العلبة وكانت المفاجأة أجمل من توقعي.',ph:[3,0],f:true}];
   return Promise.all(base.map(function(x,i){return put({id:'demo'+i,title:x.t,date:x.d,place:x.p,cat:x.c,story:x.s,fav:x.f,created:i,photos:x.ph.map(function(k){return b[k]})})}))})}
 
-function preloadPack(){
-  if(DEMO||!window.__PRELOAD||localStorage.getItem('preload_v1'))return 0;
-  var a=(window.__PRELOAD.memories)||[];
-  return Promise.all(a.map(function(o){var m={id:String(o.id||uid()),title:String(o.title||''),date:String(o.date||''),place:String(o.place||''),cat:CATMAP[o.cat]&&o.cat!=='all'&&o.cat!=='fav'?o.cat:'daily',story:String(o.story||''),fav:!!o.fav,created:+o.created||Date.now(),photos:(o.photos||[]).filter(function(d){return typeof d==='string'&&d.indexOf('data:image/')===0}).map(dataToBlob)};return put(m)})).then(function(){localStorage.setItem('preload_v1','1');return loadAll()});
-}
+function loadPacks(list){return new Promise(function(res){var left=list.length;if(!left)return res();list.forEach(function(n){var e=document.createElement('script');e.async=false;e.onload=e.onerror=function(){if(--left===0)res()};e.src=n+'?v=5';document.head.appendChild(e)})})}
+function V1(){var a=[];for(var i=1;i<=20;i++)a.push('pk-'+(i<10?'0':'')+i+'.js');return a}
+function V2(){var a=[];for(var i=1;i<=NV2;i++)a.push('pk2-'+(i<10?'0':'')+i+'.js');return a}
+var NV2=27;
+function tick(){return new Promise(function(r){setTimeout(r,0)})}
 function okImg(b){return new Promise(function(res){try{var u=URL.createObjectURL(b),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im.naturalWidth>0)};im.onerror=function(){URL.revokeObjectURL(u);res(false)};im.src=u}catch(e){res(false)}})}
-function repairPack(){
-  if(DEMO||!window.__PRELOAD||localStorage.getItem('repair_v1'))return 0;
-  var pre={};(window.__PRELOAD.memories||[]).forEach(function(o){pre[String(o.id)]=o});
-  return Promise.all(mems.map(function(m){var o=pre[m.id];if(!o)return 0;
-    var src=(o.photos||[]).filter(function(d){return typeof d==='string'&&d.indexOf('data:image/')===0});
-    return Promise.all((m.photos||[]).map(okImg)).then(function(oks){
-      var anyBad=oks.indexOf(false)>=0;if(!anyBad&&oks.length)return 0;
-      var allBad=oks.length===0||oks.every(function(x){return !x});
-      var np;
-      if(allBad)np=src.map(dataToBlob);
-      else if(oks.length===src.length)np=m.photos.map(function(b,i){return oks[i]?b:dataToBlob(src[i])});
-      else np=m.photos.filter(function(b,i){return oks[i]});
-      var c=Object.assign({},m);c.photos=np;return put(c)})
-  })).then(function(){localStorage.setItem('repair_v1','1');return loadAll()})
+function seq(a,f){return a.reduce(function(p,x){return p.then(function(){return f(x)}).then(tick)},Promise.resolve())}
+function validSrc(o){return (o.photos||[]).filter(function(d){return typeof d==='string'&&d.indexOf('data:image/')===0})}
+function stepPreload(){
+  if(localStorage.getItem('preload_v1'))return 0;
+  return loadPacks(V1()).then(function(){var a=window.__PRELOAD_PARTS||[];
+    return seq(a,function(o){var m={id:String(o.id||uid()),title:String(o.title||''),date:String(o.date||''),place:String(o.place||''),cat:CATMAP[o.cat]&&o.cat!=='all'&&o.cat!=='fav'?o.cat:'daily',story:String(o.story||''),fav:!!o.fav,created:+o.created||Date.now(),photos:validSrc(o).map(dataToBlob)};return put(m)})}).then(function(){localStorage.setItem('preload_v1','1');return loadAll()})
 }
-open().then(function(d){db=d;return loadAll()}).then(function(){return DEMO&&!mems.length?seedDemo().then(loadAll):preloadPack()}).then(repairPack).then(function(){renderChips();render()}).catch(function(){$('list').innerHTML='<div class="empty"><h2>تعذّر فتح التخزين</h2><p>يُرجى التأكد من أن المتصفح لا يعمل في وضع التصفح الخاص.</p></div>'});
+function stepRepair(){
+  if(localStorage.getItem('repair_v1'))return 0;
+  var withPh=mems.filter(function(m){return /^import\d+$/.test(m.id)});
+  return Promise.all(withPh.map(function(m){return Promise.all((m.photos||[]).map(okImg))})).then(function(all){
+    var bad=all.some(function(oks){return oks.indexOf(false)>=0});
+    if(!bad){localStorage.setItem('repair_v1','1');return 0}
+    return loadPacks(V1()).then(function(){
+      var pre={};(window.__PRELOAD_PARTS||[]).forEach(function(o){pre[String(o.id)]=o});
+      return seq(withPh,function(m){var o=pre[m.id];if(!o)return 0;var src=validSrc(o);
+        return Promise.all((m.photos||[]).map(okImg)).then(function(oks){
+          var anyBad=oks.indexOf(false)>=0;if(!anyBad)return 0;
+          var allBad=oks.length===0||oks.every(function(x){return !x});var np;
+          if(allBad)np=src.map(dataToBlob);
+          else if(oks.length===src.length)np=m.photos.map(function(b,i){return oks[i]?b:dataToBlob(src[i])});
+          else np=m.photos.filter(function(b,i){return oks[i]});
+          var c=Object.assign({},m);c.photos=np;return put(c)})})
+    }).then(function(){localStorage.setItem('repair_v1','1');return loadAll()})})
+}
+function stepAdd(){
+  if(!NV2||localStorage.getItem('preload_v2'))return 0;
+  return loadPacks(V2()).then(function(){var g={};(window.__ADD_PARTS||[]).forEach(function(o){var k=String(o.id);g[k]=(g[k]||[]).concat(validSrc(o))});
+    return seq(Object.keys(g),function(k){var m=mems.filter(function(x){return x.id===k})[0];if(!m)return 0;
+      var c=Object.assign({},m);c.photos=(m.photos||[]).concat(g[k].map(dataToBlob));return put(c)})}).then(function(){localStorage.setItem('preload_v2','1');return loadAll()})
+}
+function bg(){if(DEMO)return;Promise.resolve().then(stepPreload).then(function(){renderChips();render()}).then(stepRepair).then(stepAdd).then(function(){renderChips();render()}).catch(function(){})}
+open().then(function(d){db=d;return loadAll()}).then(function(){return DEMO&&!mems.length?seedDemo().then(loadAll):0}).then(function(){renderChips();render();setTimeout(bg,600)}).catch(function(){$('list').innerHTML='<div class="empty"><h2>تعذّر فتح التخزين</h2><p>يُرجى التأكد من أن المتصفح لا يعمل في وضع التصفح الخاص.</p></div>'});
 if('serviceWorker' in navigator&&false){}
 })();
 </script>
