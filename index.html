@@ -237,6 +237,7 @@ footer .row{justify-content:center;margin-bottom:12px}
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="pk-01.js"></script><script src="pk-02.js"></script><script src="pk-03.js"></script><script src="pk-04.js"></script><script src="pk-05.js"></script><script src="pk-06.js"></script><script src="pk-07.js"></script><script src="pk-08.js"></script><script src="pk-09.js"></script><script src="pk-10.js"></script><script src="pk-11.js"></script><script src="pk-12.js"></script><script src="pk-13.js"></script><script src="pk-14.js"></script><script src="pk-15.js"></script><script src="pk-16.js"></script><script src="pk-17.js"></script><script src="pk-18.js"></script><script src="pk-19.js"></script><script src="pk-20.js"></script>
 <script>
 (function(){
 'use strict';
@@ -417,7 +418,12 @@ function seedDemo(){return Promise.all([mk('#E8C9A0','#B98760','صورة تجر�
   {t:'هدية المفاجأة (مثال تجريبي)',d:'2026-06-18',p:'',c:'gifts',s:'فتحت العلبة وكانت المفاجأة أجمل من توقعي.',ph:[3,0],f:true}];
   return Promise.all(base.map(function(x,i){return put({id:'demo'+i,title:x.t,date:x.d,place:x.p,cat:x.c,story:x.s,fav:x.f,created:i,photos:x.ph.map(function(k){return b[k]})})}))})}
 
-open().then(function(d){db=d;return loadAll()}).then(function(){return DEMO&&!mems.length?seedDemo().then(loadAll):0}).then(function(){renderChips();render()}).catch(function(){$('list').innerHTML='<div class="empty"><h2>تعذّر فتح التخزين</h2><p>يُرجى التأكد من أن المتصفح لا يعمل في وضع التصفح الخاص.</p></div>'});
+function preloadPack(){
+  if(DEMO||!window.__PRELOAD||localStorage.getItem('preload_v1'))return 0;
+  var a=(window.__PRELOAD.memories)||[];
+  return Promise.all(a.map(function(o){var m={id:String(o.id||uid()),title:String(o.title||''),date:String(o.date||''),place:String(o.place||''),cat:CATMAP[o.cat]&&o.cat!=='all'&&o.cat!=='fav'?o.cat:'daily',story:String(o.story||''),fav:!!o.fav,created:+o.created||Date.now(),photos:(o.photos||[]).filter(function(d){return typeof d==='string'&&d.indexOf('data:image/')===0}).map(dataToBlob)};return put(m)})).then(function(){localStorage.setItem('preload_v1','1');return loadAll()});
+}
+open().then(function(d){db=d;return loadAll()}).then(function(){return DEMO&&!mems.length?seedDemo().then(loadAll):preloadPack()}).then(function(){renderChips();render()}).catch(function(){$('list').innerHTML='<div class="empty"><h2>تعذّر فتح التخزين</h2><p>يُرجى التأكد من أن المتصفح لا يعمل في وضع التصفح الخاص.</p></div>'});
 if('serviceWorker' in navigator&&false){}
 })();
 </script>
