@@ -360,8 +360,8 @@ $('form').onsubmit=function(e){e.preventDefault();
   if(!t){$('err').textContent='عنوان الذكرى مطلوب.';$('fT').focus();return}
   if(!d){$('err').textContent='تاريخ الذكرى مطلوب.';$('fD').focus();return}
   var m=editing?Object.assign({},editing):{id:uid(),created:Date.now(),fav:false};
-  m.title=t;m.date=d;m.place=$('fP').value.trim();m.cat=$('fC').value;m.story=$('fS').value.trim();m.photos=work.slice();
-  put(m).then(function(){return loadAll()}).then(function(){closeForm();render();toast(editing?'تم حفظ التعديل':'تمت إضافة الذكرى')}).catch(function(){$('err').textContent='تعذّر الحفظ. ربما المساحة ممتلئة.'})};
+  m.title=t;m.date=d;m.place=$('fP').value.trim();m.cat=$('fC').value;m.story=$('fS').value.trim();
+  Promise.all(work.map(function(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(dataToBlob(r.result))};r.onerror=rej;r.readAsDataURL(b)})})).then(function(ph){m.photos=ph;return put(m)}).then(function(){return loadAll()}).then(function(){closeForm();render();toast(editing?'تم حفظ التعديل':'تمت إضافة الذكرى')}).catch(function(){$('err').textContent='تعذّر الحفظ. ربما المساحة ممتلئة.'})};
 $('fCancel').onclick=closeForm;
 $('addBtn').onclick=function(){openForm()};
 
@@ -423,7 +423,23 @@ function preloadPack(){
   var a=(window.__PRELOAD.memories)||[];
   return Promise.all(a.map(function(o){var m={id:String(o.id||uid()),title:String(o.title||''),date:String(o.date||''),place:String(o.place||''),cat:CATMAP[o.cat]&&o.cat!=='all'&&o.cat!=='fav'?o.cat:'daily',story:String(o.story||''),fav:!!o.fav,created:+o.created||Date.now(),photos:(o.photos||[]).filter(function(d){return typeof d==='string'&&d.indexOf('data:image/')===0}).map(dataToBlob)};return put(m)})).then(function(){localStorage.setItem('preload_v1','1');return loadAll()});
 }
-open().then(function(d){db=d;return loadAll()}).then(function(){return DEMO&&!mems.length?seedDemo().then(loadAll):preloadPack()}).then(function(){renderChips();render()}).catch(function(){$('list').innerHTML='<div class="empty"><h2>تعذّر فتح التخزين</h2><p>يُرجى التأكد من أن المتصفح لا يعمل في وضع التصفح الخاص.</p></div>'});
+function okImg(b){return new Promise(function(res){try{var u=URL.createObjectURL(b),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im.naturalWidth>0)};im.onerror=function(){URL.revokeObjectURL(u);res(false)};im.src=u}catch(e){res(false)}})}
+function repairPack(){
+  if(DEMO||!window.__PRELOAD||localStorage.getItem('repair_v1'))return 0;
+  var pre={};(window.__PRELOAD.memories||[]).forEach(function(o){pre[String(o.id)]=o});
+  return Promise.all(mems.map(function(m){var o=pre[m.id];if(!o)return 0;
+    var src=(o.photos||[]).filter(function(d){return typeof d==='string'&&d.indexOf('data:image/')===0});
+    return Promise.all((m.photos||[]).map(okImg)).then(function(oks){
+      var anyBad=oks.indexOf(false)>=0;if(!anyBad&&oks.length)return 0;
+      var allBad=oks.length===0||oks.every(function(x){return !x});
+      var np;
+      if(allBad)np=src.map(dataToBlob);
+      else if(oks.length===src.length)np=m.photos.map(function(b,i){return oks[i]?b:dataToBlob(src[i])});
+      else np=m.photos.filter(function(b,i){return oks[i]});
+      var c=Object.assign({},m);c.photos=np;return put(c)})
+  })).then(function(){localStorage.setItem('repair_v1','1');return loadAll()})
+}
+open().then(function(d){db=d;return loadAll()}).then(function(){return DEMO&&!mems.length?seedDemo().then(loadAll):preloadPack()}).then(repairPack).then(function(){renderChips();render()}).catch(function(){$('list').innerHTML='<div class="empty"><h2>تعذّر فتح التخزين</h2><p>يُرجى التأكد من أن المتصفح لا يعمل في وضع التصفح الخاص.</p></div>'});
 if('serviceWorker' in navigator&&false){}
 })();
 </script>
