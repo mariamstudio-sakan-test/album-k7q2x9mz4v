@@ -455,7 +455,13 @@ function stepAdd(){
     return seq(Object.keys(g),function(k){var m=mems.filter(function(x){return x.id===k})[0];if(!m)return 0;
       var c=Object.assign({},m);c.photos=(m.photos||[]).concat(g[k].map(dataToBlob));return put(c)})}).then(function(){localStorage.setItem('preload_v2','1');return loadAll()})
 }
-function bg(){if(DEMO)return;Promise.resolve().then(stepPreload).then(function(){renderChips();render()}).then(stepRepair).then(stepAdd).then(function(){renderChips();render()}).catch(function(){})}
+function stepNew(){
+  if(localStorage.getItem('preload_v3'))return 0;
+  return loadPacks(['pk3-01.js']).then(function(){var a=window.__NEW_PARTS||[];
+    return seq(a,function(o){if(mems.some(function(x){return x.id===o.id}))return 0;
+      var m={id:o.id,title:o.title,date:o.date,place:'',cat:o.cat,story:'',fav:false,created:Date.now(),photos:validSrc(o).map(dataToBlob)};return put(m)})}).then(function(){localStorage.setItem('preload_v3','1');return loadAll()})
+}
+function bg(){if(DEMO)return;Promise.resolve().then(stepPreload).then(function(){renderChips();render()}).then(stepRepair).then(stepAdd).then(stepNew).then(function(){renderChips();render()}).catch(function(){})}
 open().then(function(d){db=d;return loadAll()}).then(function(){return DEMO&&!mems.length?seedDemo().then(loadAll):0}).then(function(){renderChips();render();setTimeout(bg,600)}).catch(function(){$('list').innerHTML='<div class="empty"><h2>تعذّر فتح التخزين</h2><p>يُرجى التأكد من أن المتصفح لا يعمل في وضع التصفح الخاص.</p></div>'});
 if('serviceWorker' in navigator&&false){}
 })();
